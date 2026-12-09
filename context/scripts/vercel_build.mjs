@@ -24,6 +24,7 @@ const entries = [
 for (const entry of entries) {
   const from = join(root, entry);
   const to = join(out, entry);
+  if (entry === 'assets' && !existsSync(from)) continue; // This site's graphics are inline or at the root.
   if (!existsSync(from)) {
     throw new Error(`Missing build entry: ${entry}`);
   }
