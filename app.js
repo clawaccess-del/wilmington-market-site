@@ -140,46 +140,21 @@ document.querySelectorAll('a[href^="sms:"]').forEach((link) => {
 });
 
 if (leadForm) {
-  leadForm.addEventListener('submit', (event) => {
+  leadForm.addEventListener('submit', async event => {
     event.preventDefault();
-
-    const target = leadForm.dataset.smsTarget;
-    if (!target) {
-      if (formNote) {
-        formNote.textContent = 'This form is not connected right now. Please call or text (803) 602-4458 instead.';
-      }
-      return;
-    }
-
-    const formData = new FormData(leadForm);
-    const lines = [
-      `Name: ${formData.get('name') || ''}`,
-      `Phone: ${formData.get('phone') || ''}`,
-      `Email: ${formData.get('email') || ''}`,
-      `Business: ${formData.get('business') || ''}`,
-      `Service: ${formData.get('service') || ''}`,
-      '',
-      `${formData.get('message') || ''}`,
-    ];
-
-    const attributionLines = buildAttributionLines();
-    if (attributionLines.length) {
-      lines.push('', 'Tracking context:', ...attributionLines);
-    }
-
-    const message = encodeURIComponent(lines.join('\n').trim());
-    const smsUrl = `sms:${target}?body=${message}`;
-
-    pushAnalyticsEvent('lead_form_submit', {
-      page_path: window.location.pathname,
-      service: String(formData.get('service') || ''),
-      contact_method: 'sms_prefill',
-    });
-
-    if (formNote) {
-      formNote.innerHTML = 'Opening your text draft now. If nothing happens on this device, call or text <a href="tel:+18036024458">(803) 602-4458</a> directly.';
-    }
-
-    window.location.href = smsUrl;
+    const button=leadForm.querySelector('[type=submit]');
+    if(button.disabled)return;
+    button.disabled=true;
+    if(formNote)formNote.textContent='Sending your inquiry…';
+    try {
+      const response=await fetch(leadForm.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(leadForm))),signal:AbortSignal.timeout(18000)});
+      const result=await response.json();
+      if(!response.ok||result.accepted!==true) throw new Error('unconfirmed');
+      if(formNote)formNote.textContent='Thank you. Your inquiry was accepted for delivery.';
+      leadForm.reset();
+      pushAnalyticsEvent('lead_form_submit',{page_path:window.location.pathname,contact_method:'email'});
+    } catch {
+      if(formNote)formNote.textContent='We could not confirm delivery. Your details are still here. Please call (803) 602-4458.';
+    } finally { button.disabled=false; }
   });
 }
